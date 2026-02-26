@@ -2,80 +2,114 @@
 <html>
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Magazyn Skaner</title>
+<title>Magazyn Skaner PRO</title>
 <script src="https://unpkg.com/html5-qrcode"></script>
 <style>
 body { font-family: Arial; padding: 10px; }
 button { padding: 10px; margin: 5px; font-size: 16px; }
 .item { border: 1px solid #ccc; margin: 5px; padding: 5px; }
+img { width:60px }
 </style>
 </head>
 <body>
 
-<h2>Magazyn Skaner</h2>
+<h2>Magazyn Skaner PRO</h2>
 
 <button onclick="startScan()">SKANUJ</button>
-<button onclick="deleteSelected()">USUŃ ZAZNACZONE</button>
-<button onclick="exportCSV()">EKSPORT CSV</button>
+<button onclick="toggleFast()">TRYB SZYBKI</button>
+<button onclick="deleteSelected()">USUŃ</button>
+<button onclick="exportCSV()">CSV</button>
+
+<br><br>
+🔎 Szukaj: <input id="search" onkeyup="render()">
 
 <div id="reader" style="width:300px"></div>
 
-<h3>Dodaj pozycję</h3>
-Kod: <input id="code"><br>
-Opis: <input id="name"><br>
-Ilość: <input id="qty" type="number" value="1"><br>
-Termin: <input id="date" type="date"><br>
+<h3>Dodaj</h3>
+Kod <input id="code"><br>
+Opis <input id="name"><br>
+Ilość <input id="qty" type="number" value="1"><br>
+Termin <input id="date" type="date"><br>
+Zdjęcie <input type="file" accept="image/*" id="photo"><br>
 <button onclick="saveItem()">ZAPISZ</button>
 
-<h3>Lista</h3>
+<h3>Lista (<span id="count">0</span>)</h3>
 <div id="list"></div>
 
 <script>
 let items = JSON.parse(localStorage.getItem("items")||"[]");
 let products = JSON.parse(localStorage.getItem("products")||"{}");
+let fast=false;
+
+document.getElementById("date").valueAsDate=new Date();
 render();
 
-document.getElementById("date").valueAsDate = new Date();
+function toggleFast(){
+ fast=!fast;
+ alert("Tryb szybki: "+(fast?"ON":"OFF"));
+}
 
 function startScan(){
- const scanner = new Html5Qrcode("reader");
- scanner.start({ facingMode: "environment" }, { fps: 10 }, code => {
-   scanner.stop();
-   document.getElementById("code").value = code;
-   if(products[code]) document.getElementById("name").value = products[code];
+ const scanner=new Html5Qrcode("reader");
+ scanner.start({facingMode:"environment"},{fps:10},code=>{
+  scanner.stop();
+  document.getElementById("code").value=code;
+  if(products[code]) document.getElementById("name").value=products[code];
+  if(fast) saveItem();
  });
 }
 
 function saveItem(){
- let code = document.getElementById("code").value;
- let name = document.getElementById("name").value;
- let qty = document.getElementById("qty").value || 1;
- let date = document.getElementById("date").value || new Date().toISOString().slice(0,10);
+ let code=codeEl("code");
+ let name=codeEl("name");
+ let qty=codeEl("qty")||1;
+ let date=codeEl("date")||new Date().toISOString().slice(0,10);
 
  if(name){
-   products[code] = name;
-   localStorage.setItem("products",JSON.stringify(products));
+  products[code]=name;
+  localStorage.setItem("products",JSON.stringify(products));
  }
 
- let item = {code,name,qty,date};
- items.push(item);
+ let photoFile=document.getElementById("photo").files[0];
+ if(photoFile){
+  let reader=new FileReader();
+  reader.onload=e=>{
+   addItem(code,name,qty,date,e.target.result);
+  };
+  reader.readAsDataURL(photoFile);
+ }else{
+  addItem(code,name,qty,date,null);
+ }
+}
+
+function addItem(code,name,qty,date,img){
+ items.push({code,name,qty,date,img});
  localStorage.setItem("items",JSON.stringify(items));
  render();
 }
 
 function render(){
+ let s=document.getElementById("search").value||"";
  let html="";
+ let count=0;
+
  items.forEach((i,idx)=>{
-  html += `<div class=item>
-  <input type="checkbox" id="chk${idx}">
-  <b>${i.name||""}</b><br>${i.code}<br>Ilość:${i.qty}<br>Termin:${i.date}
-  </div>`;
+  if(i.code.includes(s)){
+   count++;
+   html+=`<div class=item>
+   <input type=checkbox id=chk${idx}>
+   ${i.img?`<img src="${i.img}"><br>`:""}
+   <b>${i.name||""}</b><br>${i.code}<br>${i.qty} szt<br>${i.date}
+   </div>`;
+  }
  });
- document.getElementById("list").innerHTML = html;
+
+ document.getElementById("count").innerText=count;
+ document.getElementById("list").innerHTML=html;
 }
 
 function deleteSelected(){
- items = items.filter((i,idx)=> !document.getElementById("chk"+idx).checked);
+ items=items.filter((i,idx)=>!document.getElementById("chk"+idx)?.checked);
  localStorage.setItem("items",JSON.stringify(items));
  render();
 }
@@ -83,7 +117,7 @@ function deleteSelected(){
 function exportCSV(){
  let csv="kod,opis,ilosc,termin\n";
  items.forEach(i=>{
-  csv += `${i.code},${i.name},${i.qty},${i.date}\n`;
+  csv+=`${i.code},${i.name},${i.qty},${i.date}\n`;
  });
  let blob=new Blob([csv]);
  let a=document.createElement("a");
@@ -91,6 +125,8 @@ function exportCSV(){
  a.download="magazyn.csv";
  a.click();
 }
+
+function codeEl(id){return document.getElementById(id).value}
 </script>
 
 </body>
