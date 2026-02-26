@@ -15,29 +15,49 @@ button { padding: 10px; margin: 5px; font-size: 16px; }
 <h2>Magazyn Skaner</h2>
 
 <button onclick="startScan()">SKANUJ</button>
+<button onclick="deleteSelected()">USUŃ ZAZNACZONE</button>
 <button onclick="exportCSV()">EKSPORT CSV</button>
 
 <div id="reader" style="width:300px"></div>
+
+<h3>Dodaj pozycję</h3>
+Kod: <input id="code"><br>
+Opis: <input id="name"><br>
+Ilość: <input id="qty" type="number" value="1"><br>
+Termin: <input id="date" type="date"><br>
+<button onclick="saveItem()">ZAPISZ</button>
 
 <h3>Lista</h3>
 <div id="list"></div>
 
 <script>
 let items = JSON.parse(localStorage.getItem("items")||"[]");
+let products = JSON.parse(localStorage.getItem("products")||"{}");
 render();
+
+document.getElementById("date").valueAsDate = new Date();
 
 function startScan(){
  const scanner = new Html5Qrcode("reader");
  scanner.start({ facingMode: "environment" }, { fps: 10 }, code => {
    scanner.stop();
-   addItem(code);
+   document.getElementById("code").value = code;
+   if(products[code]) document.getElementById("name").value = products[code];
  });
 }
 
-function addItem(code){
- let qty = prompt("Ilość",1);
- let exp = prompt("Termin ważności YYYY-MM-DD","");
- let item = {code, qty, exp, date:new Date().toISOString().slice(0,10)};
+function saveItem(){
+ let code = document.getElementById("code").value;
+ let name = document.getElementById("name").value;
+ let qty = document.getElementById("qty").value || 1;
+ let date = document.getElementById("date").value || new Date().toISOString().slice(0,10);
+
+ if(name){
+   products[code] = name;
+   localStorage.setItem("products",JSON.stringify(products));
+ }
+
+ let item = {code,name,qty,date};
  items.push(item);
  localStorage.setItem("items",JSON.stringify(items));
  render();
@@ -45,16 +65,25 @@ function addItem(code){
 
 function render(){
  let html="";
- items.forEach(i=>{
-  html += `<div class=item>${i.code}<br>Ilość:${i.qty}<br>Termin:${i.exp}</div>`;
+ items.forEach((i,idx)=>{
+  html += `<div class=item>
+  <input type="checkbox" id="chk${idx}">
+  <b>${i.name||""}</b><br>${i.code}<br>Ilość:${i.qty}<br>Termin:${i.date}
+  </div>`;
  });
  document.getElementById("list").innerHTML = html;
 }
 
+function deleteSelected(){
+ items = items.filter((i,idx)=> !document.getElementById("chk"+idx).checked);
+ localStorage.setItem("items",JSON.stringify(items));
+ render();
+}
+
 function exportCSV(){
- let csv="kod,ilosc,termin,data\n";
+ let csv="kod,opis,ilosc,termin\n";
  items.forEach(i=>{
-  csv += `${i.code},${i.qty},${i.exp},${i.date}\n`;
+  csv += `${i.code},${i.name},${i.qty},${i.date}\n`;
  });
  let blob=new Blob([csv]);
  let a=document.createElement("a");
