@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magazyn Skaner</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+body { font-family: Arial; padding: 10px; }
+button { padding: 10px; margin: 5px; font-size: 16px; }
+.item { border: 1px solid #ccc; margin: 5px; padding: 5px; }
+</style>
+</head>
+<body>
+
+<h2>Magazyn Skaner</h2>
+
+<button onclick="startScan()">SKANUJ</button>
+<button onclick="exportCSV()">EKSPORT CSV</button>
+
+<div id="reader" style="width:300px"></div>
+
+<h3>Lista</h3>
+<div id="list"></div>
+
+<script>
+let items = JSON.parse(localStorage.getItem("items")||"[]");
+render();
+
+function startScan(){
+ const scanner = new Html5Qrcode("reader");
+ scanner.start({ facingMode: "environment" }, { fps: 10 }, code => {
+   scanner.stop();
+   addItem(code);
+ });
+}
+
+function addItem(code){
+ let qty = prompt("Ilość",1);
+ let exp = prompt("Termin ważności YYYY-MM-DD","");
+ let item = {code, qty, exp, date:new Date().toISOString().slice(0,10)};
+ items.push(item);
+ localStorage.setItem("items",JSON.stringify(items));
+ render();
+}
+
+function render(){
+ let html="";
+ items.forEach(i=>{
+  html += `<div class=item>${i.code}<br>Ilość:${i.qty}<br>Termin:${i.exp}</div>`;
+ });
+ document.getElementById("list").innerHTML = html;
+}
+
+function exportCSV(){
+ let csv="kod,ilosc,termin,data\n";
+ items.forEach(i=>{
+  csv += `${i.code},${i.qty},${i.exp},${i.date}\n`;
+ });
+ let blob=new Blob([csv]);
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);
+ a.download="magazyn.csv";
+ a.click();
+}
+</script>
+
+</body>
+</html>
